@@ -185,10 +185,8 @@ def _config_roots_below(
         hold at least one file it owns.
     """
     found = []
-    for directory, subdirectories, _ in os.walk(path):
-        subdirectories[:] = [
-            name for name in subdirectories if name not in PRUNED_DIRECTORIES
-        ]
+    for directory, subdirectories, filenames in os.walk(path):
+        _prune(subdirectories, filenames)
         candidate = Path(directory)
         if directory == str(path) or not _has_project_config(
             candidate, config_files, tool_name
@@ -433,6 +431,22 @@ TOOL_PHASES = {
 UNSAFE_FLAGS = {"ruff": "--unsafe-fixes", "biome": "--unsafe"}
 
 
+def _prune(subdirectories: list[str], filenames: list[str]) -> None:
+    """Drop the directories no tool should walk into, in place for os.walk.
+
+    Args:
+        subdirectories: os.walk's subdirectory names, edited in place.
+        filenames: os.walk's file names in the same directory.
+    """
+    # Cargo's build output, including crate copies cargo package unpacks
+    cargo_target = "target" if "Cargo.toml" in filenames else None
+    subdirectories[:] = [
+        name
+        for name in subdirectories
+        if name not in PRUNED_DIRECTORIES and name != cargo_target
+    ]
+
+
 def _matching_paths(path: Path, extensions: Sequence[str]) -> list[str]:
     """Return files under a requested path owned by one tool.
 
@@ -449,10 +463,7 @@ def _matching_paths(path: Path, extensions: Sequence[str]) -> list[str]:
 
     matches: list[str] = []
     for directory, subdirectories, filenames in os.walk(path):
-        # Pruned in place, which is what stops os.walk descending into them
-        subdirectories[:] = [
-            name for name in subdirectories if name not in PRUNED_DIRECTORIES
-        ]
+        _prune(subdirectories, filenames)
         matches.extend(
             str(Path(directory) / filename)
             for filename in filenames

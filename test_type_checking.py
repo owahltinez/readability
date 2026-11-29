@@ -158,3 +158,13 @@ def test_clippy_checks_the_package_around_a_directory(tmp_path: Path) -> None:
     cwds = sorted(p.cwd for p in _plans(tmp_path / "src", tmp_path, "clippy"))
 
     assert cwds == [tmp_path.resolve(), (tmp_path / "src/nested").resolve()]
+
+
+def test_clippy_skips_crate_copies_in_cargo_target(tmp_path: Path) -> None:
+    (tmp_path / "Cargo.toml").write_text("[workspace]\nmembers = ['a']\n")
+    _crate(tmp_path / "a")
+    _crate(tmp_path / "target" / "package" / "a-0.1.0")
+
+    cwds = [p.cwd for p in _plans(tmp_path, tmp_path, "clippy")]
+
+    assert cwds == [(tmp_path / "a").resolve()]

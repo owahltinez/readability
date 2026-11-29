@@ -2585,6 +2585,30 @@ def test_rustfmt_scopes_a_directory_to_rust_files(
 
 @patch("shutil.which")
 @patch("subprocess.run")
+def test_rustfmt_skips_cargo_build_output(
+    mock_run: MagicMock, mock_which: MagicMock, tmp_path: Path
+) -> None:
+    """A target/ beside Cargo.toml is build output; any other is source."""
+    mock_which.side_effect = lambda name: name if name == "rustfmt" else None
+    mock_run.return_value = MagicMock(returncode=0, stdout="", stderr="")
+
+    runner = CliRunner()
+    with runner.isolated_filesystem(temp_dir=tmp_path):
+        Path("ws/target/package/a-0.1.0/src").mkdir(parents=True)
+        Path("ws/target/package/a-0.1.0/src/lib.rs").touch()
+        Path("ws/Cargo.toml").touch()
+        Path("ws/a/target").mkdir(parents=True)
+        Path("ws/a/target/lib.rs").touch()
+        result = runner.invoke(cli, ["check", "ws"])
+
+    assert result.exit_code == 0
+    assert [invocation.args[0] for invocation in mock_run.call_args_list] == [
+        ["rustfmt", "--check", "ws/a/target/lib.rs"]
+    ]
+
+
+@patch("shutil.which")
+@patch("subprocess.run")
 def test_shfmt_formatting_findings_reported(
     mock_run: MagicMock, mock_which: MagicMock, tmp_path: Path
 ) -> None:
