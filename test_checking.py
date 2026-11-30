@@ -2168,12 +2168,11 @@ def test_node_tools_fall_back_to_npx(tmp_path: Path) -> None:
     assert cmd[2].startswith("@biomejs/biome@")
 
 
-def test_python_tools_fall_back_to_a_floored_runner(tmp_path: Path) -> None:
+def test_python_tools_fall_back_to_a_pinned_runner(tmp_path: Path) -> None:
     """A tool nobody installed is still reachable, and still reproducible.
 
     uvx downloads once and serves every later run from its cache, so the
-    package need not carry 50 MB of binaries to make check work. A floor
-    keeps what it fetches new enough for the bundled configs.
+    package need not carry 50 MB of binaries to make check work.
     """
     with patch("shutil.which", return_value=None):
         tools = {
@@ -2185,11 +2184,11 @@ def test_python_tools_fall_back_to_a_floored_runner(tmp_path: Path) -> None:
 
     ruff = tools["ruff"].check
     assert ruff[0] == "uvx"
-    assert ruff[1].startswith("ruff>=")
+    assert ruff[1].startswith("ruff==")
 
     pyrefly = tools["pyrefly"].check
     assert pyrefly[0] == "uvx"
-    assert pyrefly[1].startswith("pyrefly>=")
+    assert pyrefly[1].startswith("pyrefly==")
 
 
 def test_an_installed_tool_beats_the_runner(tmp_path: Path) -> None:
