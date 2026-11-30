@@ -8,17 +8,17 @@ quick access to style conventions without browsing HTML pages.
 
 ## Features
 
-- **Linting & Formatting**: A `check` command that automatically detects and
-  runs relevant tools (Ruff, Pyrefly, Biome, tsc, gofmt, goimports, go vet,
-  shfmt, shellcheck, rustfmt, and clippy) for your project.
-- **Predictable Ownership**: Every supported format has fixed tools, so
-  configuration customizes checks without changing which formatter runs.
-- **Style Guides**: A `guide` command that fetches the latest Google style
-  guides (Python, Shell, C++, Java, JS/TS, Go, etc.) converted to Markdown, and
-  outlines, addresses, and searches them by section rather than serving 200 KB
-  to be read whole.
-- **Offline Mode**: Local caching of style guides for fast, offline access, kept
-  fresh with a single `sync` command.
+*   **Linting & Formatting**: A `check` command that automatically detects and
+    runs relevant tools (Ruff, Pyrefly, Biome, rumdl, tsc, gofmt, goimports, go
+    vet, shfmt, shellcheck, rustfmt, and clippy) for your project.
+*   **Predictable Ownership**: Every supported format has fixed tools, so
+    configuration customizes checks without changing which formatter runs.
+*   **Style Guides**: A `guide` command that fetches the latest Google style
+    guides (Python, Shell, C++, Java, JS/TS, Go, etc.) converted to Markdown,
+    and outlines, addresses, and searches them by section rather than serving
+    200 KB to be read whole.
+*   **Offline Mode**: Local caching of style guides for fast, offline access,
+    kept fresh with a single `sync` command.
 
 ## Quick Start
 
@@ -89,23 +89,25 @@ such as gofmt and goimports, are unaffected by it.
 
 ### Supported Formats
 
-| Formats                                                                 | Owners                                  | Project configuration                 |
-| ----------------------------------------------------------------------- | --------------------------------------- | ------------------------------------- |
-| `.py`                                                                   | Ruff lint/format; Pyrefly type checking | Ruff and Pyrefly native configuration |
-| `.js`, `.jsx`, `.ts`, `.tsx`, `.json`, `.jsonc`, `.css`, `.html`, `.md` | Biome                                   | `biome.json` or `biome.jsonc`         |
-| `.ts`, `.tsx`                                                           | tsc type checking                       | `tsconfig.json`, required             |
-| `.go`                                                                   | gofmt, goimports; go vet                | `go.mod`, required by go vet          |
-| `.sh`, `.bash`                                                          | shfmt format; shellcheck lint           | None                                  |
-| `.rs`                                                                   | rustfmt; clippy lint                    | `Cargo.toml`, required by clippy      |
+| Formats                                                          | Owners                                  | Project configuration                 |
+| ---------------------------------------------------------------- | --------------------------------------- | ------------------------------------- |
+| `.py`                                                            | Ruff lint/format; Pyrefly type checking | Ruff and Pyrefly native configuration |
+| `.js`, `.jsx`, `.ts`, `.tsx`, `.json`, `.jsonc`, `.css`, `.html` | Biome                                   | `biome.json` or `biome.jsonc`         |
+| `.md`                                                            | rumdl lint/format                       | rumdl or markdownlint configuration   |
+| `.ts`, `.tsx`                                                    | tsc type checking                       | `tsconfig.json`, required             |
+| `.go`                                                            | gofmt, goimports; go vet                | `go.mod`, required by go vet          |
+| `.sh`, `.bash`                                                   | shfmt format; shellcheck lint           | None                                  |
+| `.rs`                                                            | rustfmt; clippy lint                    | `Cargo.toml`, required by clippy      |
 
 YAML, SCSS, JSONL, and extensions not listed above are unsupported.
 An unsupported-only path reports that nothing was checked and exits
 successfully.
 
-Biome first checks a project's `node_modules/.bin`. Ruff, Pyrefly, and Biome
-then use `PATH`, followed by `uvx` for the Python tools or `npx` for Biome. The
-runners cache downloads, so subsequent runs work offline. Gofmt, goimports, Go
-itself, for go vet, and Cargo, for clippy, must be available on `PATH`.
+Biome first checks a project's `node_modules/.bin`. Ruff, Pyrefly, rumdl, and
+Biome then use `PATH`, followed by `uvx` for Ruff, Pyrefly, and rumdl or `npx`
+for Biome. The runners cache downloads, so subsequent runs work offline. Gofmt,
+goimports, Go itself, for go vet, and Cargo, for clippy, must be available on
+`PATH`.
 
 That keeps this package at ~4 MB rather than the ~54 MB it would take to carry
 Ruff and Pyrefly itself — a cost that would fall on everyone using only `guide`.
@@ -117,14 +119,19 @@ configurations, and no maximum. A ceiling would freeze anyone who installed
 nothing at whatever was current when this package shipped, and tie its releases
 to Ruff's — which has published seventeen minor series, roughly one every six
 weeks. If you need a fixed version, install it: an installed tool always wins
-over a fetched one. Installed Ruff must be 0.16 or later.
+over a fetched one. Installed Ruff must be 0.16 or later, and installed Biome
+2.6.9 or later.
+
+rumdl is the exception, pinned to 0.3.9: it has one maintainer and releases
+almost daily, and a formatter's output should change only when this package
+does. An installed rumdl still wins.
 
 Set `UV_OFFLINE=1` to forbid fetching. A tool that then cannot be reached fails
 the run rather than passing it.
 
-Ruff, Pyrefly, and Biome ship with bundled configurations, so they run on every
-file they own without project setup. Gofmt and goimports run on `.go` files even
-when there is no `go.mod`.
+Ruff, Pyrefly, Biome, and rumdl ship with bundled configurations, so they run on
+every file they own without project setup. Gofmt and goimports run on `.go`
+files even when there is no `go.mod`.
 
 Tsc, go vet, and clippy have no bundled configuration, since none can check a
 file without its project's imports. They run only inside a `tsconfig.json`
@@ -194,14 +201,22 @@ default applies the 80-column lines and two-space indentation of the
 [Google JavaScript style guide](https://google.github.io/styleguide/jsguide.html)
 and enables Biome's recommended lint rules. Project `biome.json` and
 `biome.jsonc` files replace those bundled defaults for Biome-owned formats.
+The rumdl default follows the
+[Google Markdown style guide](https://google.github.io/styleguide/docguide/style.html):
+ATX headings, `*` bullets and real numbering with text indented to column 4,
+fenced code blocks, aligned tables, and prose rewrapped at 80 columns. Code
+blocks, tables, and headings are never rewrapped, and code inside a block is
+left alone.
 
 For Python, add `[tool.ruff]` or `[tool.pyrefly]` to `pyproject.toml`, or use
-`ruff.toml`, `.ruff.toml`, or `pyrefly.toml`. Ruff, Pyrefly, and Biome load
-their native project configurations in place of bundled defaults. Readability
-does not interpret EditorConfig itself; a canonical tool such as Biome may opt
-into it through that tool's native configuration. Neither gofmt nor goimports
-has project settings. The bundled Biome file requires Biome 2.6.9 or later;
-earlier releases panic on it or cannot format Markdown.
+`ruff.toml`, `.ruff.toml`, or `pyrefly.toml`. For Markdown, use `.rumdl.toml`,
+`rumdl.toml`, `.config/rumdl.toml`, `[tool.rumdl]`, or a markdownlint
+configuration file. Ruff, Pyrefly, Biome, and rumdl load their native project
+configurations in place of bundled defaults. Readability does not interpret
+EditorConfig itself; a canonical tool such as Biome may opt into it through that
+tool's native configuration. Neither gofmt nor goimports has project settings.
+The bundled Biome file requires Biome 2.6.9 or later; earlier releases panic on
+it.
 
 Configuration is found per file, in the file's own directory and then its
 ancestors, which is where each canonical tool looks. A package keeping its

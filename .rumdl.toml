@@ -1,0 +1,2 @@
+extends = "readability/configs/rumdl.toml"
+exclude = ["readability/guides"]

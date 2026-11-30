@@ -213,13 +213,17 @@ def test_check_command_biome(
     assert result.exit_code == 0
     # Started in the project holding its config, so targets are absolute
     called_cmds = [call.args[0] for call in mock_run.call_args_list]
-    for phase in ("lint", "format"):
+    for phase, markdown_off in (
+        ("lint", "--md-linter-enabled=false"),
+        ("format", "--md-formatter-enabled=false"),
+    ):
         assert [
             "npx",
             "-y",
             "@biomejs/biome@>=2.6.9",
             phase,
             "--no-errors-on-unmatched",
+            markdown_off,
             str((Path(cwds[0]) / "script.js").resolve()),
         ] in called_cmds
     assert all(cwd == cwds[0] for cwd in cwds)
@@ -623,6 +627,70 @@ def test_ruff_checking_no_files_is_not_credited_with_the_check(
 
 
 @pytest.mark.parametrize(
+    "summary",
+    (
+        "No markdown files found to check.\n",
+        "No markdown files left to check: 1 file found was filtered out.\n",
+    ),
+)
+@patch("shutil.which")
+@patch("subprocess.run")
+def test_rumdl_that_matched_nothing_did_not_run(
+    mock_run: MagicMock, mock_which: MagicMock, tmp_path: Path, summary: str
+) -> None:
+    """rumdl exits zero on no files, which must not count as a check."""
+    mock_which.side_effect = lambda x: x
+    mock_run.return_value = MagicMock(returncode=0, stdout=summary, stderr="")
+
+    report = check_paths([_source_file(tmp_path, "doc.md")])
+
+    assert "rumdl" not in report.ran
+
+
+def _rumdl_plans(path: Path, root: Path) -> list:
+    plans = _get_tool_definitions(path, root)
+    return [plan for plan in plans if plan.name == "rumdl"]
+
+
+def test_rumdl_leaves_nesting_to_a_configured_project(tmp_path: Path) -> None:
+    """Its --exclude would replace the project's own excludes."""
+    inner = tmp_path / "docs"
+    inner.mkdir()
+    for project in (tmp_path, inner):
+        (project / ".rumdl.toml").write_text('exclude = ["x.md"]\n')
+        (project / "a.md").touch()
+
+    [plan] = _rumdl_plans(tmp_path, tmp_path)
+
+    assert plan.check[-1] == str(tmp_path)
+    assert "--exclude" not in plan.check
+    assert "--config" not in plan.check
+
+
+def test_rumdl_carves_only_outermost_projects_from_bundled(
+    tmp_path: Path,
+) -> None:
+    """A carved project resolves its own nested configs, like Ruff does."""
+    outer = tmp_path / "a"
+    inner = outer / "b"
+    inner.mkdir(parents=True)
+    for project in (outer, inner):
+        (project / ".rumdl.toml").touch()
+        (project / "doc.md").touch()
+    (tmp_path / "loose.md").touch()
+
+    plans = _rumdl_plans(tmp_path, tmp_path)
+
+    by_target = {plan.targets and plan.targets[0]: plan.check for plan in plans}
+    assert sorted(by_target, key=str) == sorted(
+        [None, str(outer.resolve())], key=str
+    )
+    bundled = by_target[None]
+    assert bundled[bundled.index("--exclude") + 1] == str(outer.resolve())
+    assert "--exclude" not in by_target[str(outer.resolve())]
+
+
+@pytest.mark.parametrize(
     ("filename", "tool", "source", "flag"),
     (
         ("ruff.toml", "ruff", "mod.py", "--config"),
@@ -630,6 +698,9 @@ def test_ruff_checking_no_files_is_not_credited_with_the_check(
         ("pyrefly.toml", "pyrefly", "mod.py", "--config"),
         ("biome.json", "biome", "app.ts", "--config-path"),
         ("biome.jsonc", "biome", "app.ts", "--config-path"),
+        (".rumdl.toml", "rumdl", "doc.md", "--config"),
+        (".config/rumdl.toml", "rumdl", "doc.md", "--config"),
+        (".markdownlint.yaml", "rumdl", "doc.md", "--config"),
     ),
 )
 def test_every_recognized_config_filename_defers_to_the_project(
@@ -645,7 +716,7 @@ def test_every_recognized_config_filename_defers_to_the_project(
         flag: The tool's flag for naming a config.
     """
     package = tmp_path / "pkg"
-    package.mkdir()
+    (package / filename).parent.mkdir(parents=True)
     (package / filename).write_text("{}" if "biome" in filename else "")
     (package / source).touch()
 
@@ -1484,26 +1555,25 @@ def test_unsupported_formats_run_no_tool(
 
 @patch("shutil.which")
 @patch("subprocess.run")
-def test_markdown_is_checked_by_biome(
+def test_markdown_is_checked_by_rumdl_alone(
     mock_run: MagicMock, mock_which: MagicMock, tmp_path: Path
 ) -> None:
-    """A Markdown file, named or alone in a directory, goes to Biome."""
+    """Markdown goes to rumdl with the bundled Google config."""
     mock_which.side_effect = lambda name: name
     mock_run.return_value = MagicMock(returncode=0, stdout="", stderr="")
 
     runner = CliRunner()
     with runner.isolated_filesystem(temp_dir=tmp_path):
-        Path("docs").mkdir()
-        Path("docs/README.md").touch()
+        Path("README.md").touch()
+        result = runner.invoke(cli, ["check", "README.md"])
 
-        file_result = runner.invoke(cli, ["check", "docs/README.md"])
-        directory_result = runner.invoke(cli, ["check", "docs"])
-
-    assert file_result.exit_code == 0
-    assert directory_result.exit_code == 0
+    assert result.exit_code == 0
     commands = [invocation.args[0] for invocation in mock_run.call_args_list]
-    assert {command[0] for command in commands} == {"biome"}
-    assert len(commands) == 4
+    assert {command[0] for command in commands} == {"rumdl"}
+    assert all(
+        command[command.index("--config") + 1] == str(_bundled_config("rumdl"))
+        for command in commands
+    )
 
 
 @patch("shutil.which")
@@ -1569,7 +1639,7 @@ def test_direct_files_and_directory_have_the_same_formatter_owners(
 
     assert directory_result.exit_code == 0
     assert file_result.exit_code == 0
-    assert directory_owners == file_owners == {"biome"}
+    assert directory_owners == file_owners == {"biome", "rumdl"}
 
 
 @pytest.mark.parametrize("fix", (False, True))
@@ -2191,8 +2261,8 @@ def test_every_runner_floors_a_version(tmp_path: Path) -> None:
     release of theirs. The first ceiling written here was stale in two days.
     """
     for binary, runner in TOOL_RUNNERS.items():
-        # Biome is pinned until biomejs/biome#12158 is fixed upstream
-        if binary == "biome":
+        # rumdl's formatting moves too fast to float
+        if binary == "rumdl":
             continue
         spec = runner[-1]
         assert ">=" in spec, f"{binary} has no floor: {spec}"
@@ -2342,11 +2412,12 @@ def test_unsafe_translates_to_the_biome_flag(
     assert result.exit_code == 0
     called_cmds = [call.args[0] for call in mock_run.call_args_list]
     lint = next(c for c in called_cmds if "lint" in c)
-    assert lint[:5] == [
+    assert lint[:6] == [
         "biome",
         "lint",
         "--write",
         "--no-errors-on-unmatched",
+        "--md-linter-enabled=false",
         "--unsafe",
     ]
 
@@ -2748,8 +2819,10 @@ def test_partial_shell_tools_installed_warns_and_runs_installed(
 
 
 @pytest.mark.parametrize("pyproject", ("", "[tool.ruff]\n"))
-def test_fix_leaves_markdown_alone(tmp_path: Path, pyproject: str) -> None:
-    """Ruff 0.16+ formats Markdown code blocks unless told not to."""
+def test_fix_leaves_markdown_code_blocks_alone(
+    tmp_path: Path, pyproject: str
+) -> None:
+    """Ruff 0.16+ formats Markdown code blocks, and rumdl must not either."""
     markdown = "# T\n\n```python\ndef f():\n  ...\n```\n"
     (tmp_path / "pyproject.toml").write_text(pyproject)
     (tmp_path / "doc.md").write_text(markdown)

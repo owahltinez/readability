@@ -254,6 +254,7 @@ def _tool_checked_files(
     zero_file_reports = {
         "biome": ("Checked 0 files", "Formatted 0 files"),
         "ruff": ("No Python files found",),
+        "rumdl": ("No markdown files found", "No markdown files left"),
     }
     summaries = zero_file_reports.get(tool_name)
     if summaries is None:

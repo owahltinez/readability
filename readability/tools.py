@@ -243,6 +243,11 @@ def _config_groups(
     config_files, section, _, exclude_flag = CONFIG_SOURCES[tool]
     own = _config_root(path, boundary, config_files, section)
     nested = _config_roots_below(path, config_files, section, tool)
+    # rumdl's --exclude replaces a project's own; below one it nests by itself
+    if tool == "rumdl":
+        if own is not None:
+            return [(own, None, [])]
+        nested = [r for r in nested if not any(n in r.parents for n in nested)]
     if not nested:
         return [(own, None, [])]
 
@@ -328,6 +333,8 @@ TOOL_RUNNERS = {
     "ruff": ["uvx", "ruff>=0.16"],
     "pyrefly": ["uvx", "pyrefly>=1.2"],
     "biome": ["npx", "-y", "@biomejs/biome@>=2.6.9"],
+    # Pinned: one maintainer and near-daily releases that change formatting
+    "rumdl": ["uvx", "rumdl==0.3.9"],
 }
 
 # One formatter owner per extension; configuration never changes selection
@@ -343,8 +350,8 @@ TOOL_EXTENSIONS = {
         ".jsonc",
         ".css",
         ".html",
-        ".md",
     ),
+    "rumdl": (".md",),
     "gofmt": (".go",),
     "goimports": (".go",),
     "shfmt": (".sh", ".bash"),
@@ -391,6 +398,27 @@ CONFIG_SOURCES = {
         "--project-excludes",
     ),
     "biome": (("biome.json", "biome.jsonc"), None, "--config-path", None),
+    "rumdl": (
+        (
+            ".rumdl.toml",
+            "rumdl.toml",
+            ".config/rumdl.toml",
+            ".markdownlint.jsonc",
+            ".markdownlint.json",
+            ".markdownlint.yaml",
+            ".markdownlint.yml",
+            ".markdownlint-cli2.jsonc",
+            ".markdownlint-cli2.yaml",
+            ".markdownlint-cli2.yml",
+            "markdownlint.json",
+            "markdownlint.jsonc",
+            "markdownlint.yaml",
+            "markdownlint.yml",
+        ),
+        "rumdl",
+        "--config",
+        "--exclude",
+    ),
     "tsc": (("tsconfig.json",), None, "-p", None),
 }
 
@@ -411,11 +439,36 @@ TOOL_PHASES = {
     },
     # Type checker only: reports findings, cannot fix or format
     "pyrefly": {"check": ("check",)},
+    # Biome 2.6+ also takes Markdown from a directory; rumdl owns it
     "biome": {
-        "check": ("lint", "--no-errors-on-unmatched"),
-        "check_format": ("format", "--no-errors-on-unmatched"),
-        "fix": ("lint", "--write", "--no-errors-on-unmatched"),
-        "format": ("format", "--write", "--no-errors-on-unmatched"),
+        "check": (
+            "lint",
+            "--no-errors-on-unmatched",
+            "--md-linter-enabled=false",
+        ),
+        "check_format": (
+            "format",
+            "--no-errors-on-unmatched",
+            "--md-formatter-enabled=false",
+        ),
+        "fix": (
+            "lint",
+            "--write",
+            "--no-errors-on-unmatched",
+            "--md-linter-enabled=false",
+        ),
+        "format": (
+            "format",
+            "--write",
+            "--no-errors-on-unmatched",
+            "--md-formatter-enabled=false",
+        ),
+    },
+    "rumdl": {
+        "check": ("check",),
+        "check_format": ("fmt", "--check"),
+        "fix": ("check", "--fix"),
+        "format": ("fmt",),
     },
     "gofmt": {"check_format": ("-l",), "format": ("-w",)},
     "goimports": {"check_format": ("-l",), "format": ("-w",)},
@@ -556,6 +609,7 @@ def _get_tool_definitions(
     ruff = _tool_command("ruff", project_root)
     pyrefly = _tool_command("pyrefly", project_root)
     biome = _tool_command("biome", project_root)
+    rumdl = _tool_command("rumdl", project_root)
 
     def group_plans(tool: str, binary: Sequence[str]) -> list[ToolPlan]:
         """Build a plan per project the tool's files belong to.
@@ -586,6 +640,7 @@ def _get_tool_definitions(
     # Per tool: configuring one cannot opt a path out of the others
     plans = group_plans("ruff", ruff)
     plans.extend(group_plans("biome", biome))
+    plans.extend(group_plans("rumdl", rumdl))
     plans.append(
         _plan(
             "gofmt",
