@@ -24,6 +24,8 @@ readability = "readability.cli:main"
 
 [tool.uv]
 package = true
+# Releases are often pulled within days of a compromise; wait a week
+exclude-newer = "7 days"
 
 [tool.hatch.build.targets.wheel]
 packages = ["readability"]
