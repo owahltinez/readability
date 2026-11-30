@@ -328,12 +328,11 @@ def _plan(
     )
 
 
-# Cached fetches for a tool nobody installed; floors only, never ceilings
+# Cached fetches for a tool nobody installed; pinned, upgraded by hand
 TOOL_RUNNERS = {
-    "ruff": ["uvx", "ruff>=0.16"],
-    "pyrefly": ["uvx", "pyrefly>=1.2"],
-    "biome": ["npx", "-y", "@biomejs/biome@>=2.6.9"],
-    # Pinned: one maintainer and near-daily releases that change formatting
+    "ruff": ["uvx", "ruff==0.17.6"],
+    "pyrefly": ["uvx", "pyrefly==1.5.0"],
+    "biome": ["npx", "-y", "@biomejs/biome@2.6.9"],
     "rumdl": ["uvx", "rumdl==0.3.9"],
 }
 

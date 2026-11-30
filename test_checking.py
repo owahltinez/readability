@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+import re
 import subprocess
 import tomllib
 from unittest.mock import call
@@ -220,7 +221,7 @@ def test_check_command_biome(
         assert [
             "npx",
             "-y",
-            "@biomejs/biome@>=2.6.9",
+            "@biomejs/biome@2.6.9",
             phase,
             "--no-errors-on-unmatched",
             markdown_off,
@@ -2253,20 +2254,11 @@ def test_resolution_ignores_a_project_virtualenv(tmp_path: Path) -> None:
     assert tools["ruff"].check[0] == "uvx"
 
 
-def test_every_runner_floors_a_version(tmp_path: Path) -> None:
-    """A floor keeps a fetched tool new enough for the bundled configs.
-
-    No ceilings: one would freeze whoever installed nothing at whatever was
-    current when this shipped, and tie a release of this package to every
-    release of theirs. The first ceiling written here was stale in two days.
-    """
+def test_every_runner_pins_a_version() -> None:
+    """A fetched tool changes its output only when this package does."""
     for binary, runner in TOOL_RUNNERS.items():
-        # rumdl's formatting moves too fast to float
-        if binary == "rumdl":
-            continue
         spec = runner[-1]
-        assert ">=" in spec, f"{binary} has no floor: {spec}"
-        assert "<" not in spec, f"{binary} has a ceiling: {spec}"
+        assert re.fullmatch(r"\S+(==|@)\d+\.\d+\.\d+", spec), binary
 
 
 @patch("shutil.which")

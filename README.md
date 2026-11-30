@@ -114,17 +114,10 @@ Ruff and Pyrefly itself — a cost that would fall on everyone using only `guide
 An installed copy always wins over a fetched one, so a project that pinned a
 version is linted against the rules it chose.
 
-Fetched tools carry a minimum version, enough to understand the bundled
-configurations, and no maximum. A ceiling would freeze anyone who installed
-nothing at whatever was current when this package shipped, and tie its releases
-to Ruff's — which has published seventeen minor series, roughly one every six
-weeks. If you need a fixed version, install it: an installed tool always wins
-over a fetched one. Installed Ruff must be 0.16 or later, and installed Biome
-2.6.9 or later.
-
-rumdl is the exception, pinned to 0.3.9: it has one maintainer and releases
-almost daily, and a formatter's output should change only when this package
-does. An installed rumdl still wins.
+Fetched tools are pinned to exact versions (Ruff 0.17.6, Pyrefly 1.5.0, Biome
+2.6.9, rumdl 0.3.9) and upgraded by hand, so a tool's findings and formatting
+change only when this package does. An installed tool still wins over a fetched
+one; installed Ruff must be 0.16 or later, and installed Biome 2.6.9 or later.
 
 Set `UV_OFFLINE=1` to forbid fetching. A tool that then cannot be reached fails
 the run rather than passing it.
