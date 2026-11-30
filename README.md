@@ -198,8 +198,8 @@ The rumdl default follows the
 [Google Markdown style guide](https://google.github.io/styleguide/docguide/style.html):
 ATX headings, `*` bullets and real numbering with text indented to column 4,
 fenced code blocks, aligned tables, and prose rewrapped at 80 columns. Code
-blocks, tables, and headings are never rewrapped, and code inside a block is
-left alone.
+blocks, tables, and headings are never rewrapped, code inside a block is left
+alone, and a line long only because of an inline code span passes.
 
 For Python, add `[tool.ruff]` or `[tool.pyrefly]` to `pyproject.toml`, or use
 `ruff.toml`, `.ruff.toml`, or `pyrefly.toml`. For Markdown, use `.rumdl.toml`,

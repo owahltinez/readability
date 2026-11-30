@@ -2809,6 +2809,16 @@ def test_partial_shell_tools_installed_warns_and_runs_installed(
     ]
 
 
+def test_markdown_line_long_only_by_a_code_span_passes(tmp_path: Path) -> None:
+    """Reflow cannot break a code span, so its length is not a finding."""
+    command = f"`tool{' --flag value' * 8}`"
+    (tmp_path / "doc.md").write_text(f"# T\n\nRun this:\n{command}\n")
+
+    result = CliRunner().invoke(cli, ["check", str(tmp_path / "doc.md")])
+
+    assert result.exit_code == 0, result.output
+
+
 @pytest.mark.parametrize("pyproject", ("", "[tool.ruff]\n"))
 def test_fix_leaves_markdown_code_blocks_alone(
     tmp_path: Path, pyproject: str

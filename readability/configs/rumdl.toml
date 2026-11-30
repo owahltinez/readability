@@ -9,6 +9,8 @@ style = "asterisk"
 [MD013]
 line-length = 80
 code-blocks = false
+# Reflow cannot break a code span, so a line long only because of one passes
+code-spans = false
 headings = false
 reflow = true
 
