@@ -100,7 +100,7 @@ for an `@interface` declaration.
  * Convenience creation method.
  * See -initWithBar: for details about @c bar.
  *
- * @param bar The string for fooing.
+ * @param bar The Bar instance for fooing.
  * @return An instance of Foo.
  */
 + (instancetype)fooWithBar:(Bar *)bar;
@@ -108,7 +108,7 @@ for an `@interface` declaration.
 /**
  * Initializes and returns a Foo object using the provided Bar instance.
  *
- * @param bar A string that represents a thing that does a thing.
+ * @param bar A Bar instance that represents a thing that does a thing.
  */
 - (instancetype)initWithBar:(Bar *)bar NS_DESIGNATED_INITIALIZER;
 
@@ -1284,7 +1284,8 @@ C/C++ headers include other C/C++ headers using `#include`. Using `#import` on
 C/C++ headers prevents future inclusions using `#include` and could result in
 unintended compilation behavior.
 
-C/C++ headers should provide their own `#define` guard.
+C/C++ headers should provide their own `#define`
+[guard](cppguide.md#The__define_Guard).
 
 <a id="Order_of_Includes"></a>
 
